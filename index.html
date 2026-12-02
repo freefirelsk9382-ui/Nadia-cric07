@@ -1,0 +1,1749 @@
+<!DOCTYPE html>
+<html lang="bn" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ProCricket 13:1 PRISM Live Broadcast Overlay</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Rajdhani:wght@600;700&family=Teko:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- PeerJS for 2-Phone Real-Time PRISM Remote Sync (Safe non-blocking fallback) -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            deepblack: '#05070c',
+            panel: '#0c111d',
+            panelLight: '#131b2e',
+            neongreen: '#00ff87',
+            neoncyan: '#00d9ff',
+            crimson: '#ff2a55',
+          },
+          fontFamily: {
+            broadcast: ['Teko', 'sans-serif'],
+            hud: ['Rajdhani', 'sans-serif'],
+            bengali: ['Hind Siliguri', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #05070c;
+      color: #ffffff;
+      font-family: 'Hind Siliguri', 'Rajdhani', sans-serif;
+      overflow-x: hidden;
+    }
+
+    .stadium-bg {
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(0, 255, 135, 0.14), transparent 55%),
+        radial-gradient(circle at 85% 30%, rgba(0, 217, 255, 0.08), transparent 45%),
+        linear-gradient(to bottom, #05070c, #090d16);
+    }
+
+    /* PRISM Live Background Modes */
+    body.chroma-mode {
+      background: #00b140 !important;
+      background-image: none !important;
+    }
+    body.transparent-mode {
+      background: transparent !important;
+      background-image: none !important;
+    }
+
+    /* =========================================================
+       STRICT 13:1 ASPECT RATIO OVERLAY CONTAINER & CQW SCALING
+    ========================================================== */
+    .overlay-13-1 {
+      width: 100%;
+      aspect-ratio: 13 / 1;
+      container-type: inline-size;
+      position: relative;
+      display: flex;
+      align-items: stretch;
+      overflow: hidden;
+      border-radius: 0.9cqw;
+      border: 0.14cqw solid rgba(0, 255, 135, 0.55);
+      background: linear-gradient(90deg, rgba(6,10,18,0.96) 0%, rgba(13,22,40,0.96) 32%, rgba(10,17,32,0.96) 68%, rgba(6,10,18,0.96) 100%);
+      box-shadow: 0 1.2cqw 3.5cqw rgba(0, 0, 0, 0.85), 0 0 1.8cqw rgba(0, 255, 135, 0.18);
+    }
+
+    .hud-col-score {
+      width: 31cqw;
+      padding: 0.35cqw 1.1cqw;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: linear-gradient(135deg, rgba(0, 255, 135, 0.16) 0%, rgba(11, 19, 36, 0.94) 65%);
+      border-right: 0.14cqw solid rgba(0, 255, 135, 0.42);
+      position: relative;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .hud-col-batters {
+      width: 32cqw;
+      padding: 0.42cqw 1cqw;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border-right: 0.12cqw solid rgba(255, 255, 255, 0.14);
+      flex-shrink: 0;
+    }
+
+    .hud-col-bowler {
+      width: 37cqw;
+      padding: 0.42cqw 1.1cqw;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .hud-row-box {
+      height: 3.15cqw;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 0.65cqw;
+      border-radius: 0.45cqw;
+    }
+
+    .hud-striker-bg {
+      background: rgba(0, 255, 135, 0.14);
+      border: 0.1cqw solid rgba(0, 255, 135, 0.38);
+    }
+
+    .hud-ball-badge {
+      min-width: 2.3cqw;
+      height: 2.3cqw;
+      padding: 0 0.35cqw;
+      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 700;
+      font-size: 1.15cqw;
+      flex-shrink: 0;
+      border-width: 0.1cqw;
+      border-style: solid;
+    }
+
+    @keyframes livePulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.25); }
+    }
+    .live-dot {
+      animation: livePulse 1.4s infinite ease-in-out;
+    }
+
+    @keyframes bannerSlideZoom {
+      0% { opacity: 0; transform: scale(0.7); }
+      18% { opacity: 1; transform: scale(1.03); }
+      82% { opacity: 1; transform: scale(1); }
+      100% { opacity: 0; transform: scale(1.08); }
+    }
+    @keyframes redFlash {
+      0%, 100% { background-color: rgba(255, 42, 85, 0.88); }
+      30%, 70% { background-color: rgba(159, 18, 57, 0.96); }
+      50% { background-color: rgba(255, 42, 85, 0.68); }
+    }
+    @keyframes sweepShine {
+      0% { transform: translateX(-160%) skewX(-25deg); }
+      100% { transform: translateX(300%) skewX(-25deg); }
+    }
+
+    .anim-banner-active { animation: bannerSlideZoom 2.3s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .anim-flash-red { animation: redFlash 1.2s ease-in-out infinite; }
+    .shine-bar::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      width: 40%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+      animation: sweepShine 3s infinite;
+      pointer-events: none;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Broadcast / PRISM Lower-Third & Top Positioning */
+    .prism-stage-bottom {
+      min-height: 100vh;
+      width: 100vw;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 0 1.5vw 1.5vh 1.5vw;
+      margin: 0 !important;
+      max-width: 100% !important;
+    }
+    .prism-stage-top {
+      min-height: 100vh;
+      width: 100vw;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      padding: 1.5vh 1.5vw 0 1.5vw;
+      margin: 0 !important;
+      max-width: 100% !important;
+    }
+  </style>
+</head>
+<body class="stadium-bg min-h-screen text-white selection:bg-neongreen selection:text-black">
+
+  <!-- =========================================================
+       MODULE 1: GOOGLE LOGIN SCREEN
+  ========================================================== -->
+  <section id="loginScreen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="max-w-md w-full bg-panel/90 backdrop-blur-xl border border-white/10 rounded-2xl p-8 shadow-[0_0_50px_rgba(0,255,135,0.12)] relative overflow-hidden">
+      <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-neongreen via-neoncyan to-neongreen"></div>
+
+      <div class="text-center mb-8">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-neongreen/10 border border-neongreen/30 text-neongreen text-xs font-semibold tracking-wider uppercase mb-4">
+          <span class="w-2 h-2 rounded-full bg-neongreen live-dot"></span>
+          PRISM Live • 13:1 Studio
+        </div>
+        <h1 class="font-broadcast text-5xl tracking-wide uppercase text-white leading-none">
+          CRIC<span class="text-neongreen">CAST</span> PRO
+        </h1>
+        <p class="text-slate-400 text-sm mt-2">
+          PRISM Live Studio এবং OBS-এর জন্য 13:1 লাইভ ক্রিকেট স্কোরবোর্ড
+        </p>
+      </div>
+
+      <button onclick="openGoogleAuthModal()" class="w-full flex items-center justify-center gap-3 bg-white hover:bg-slate-100 active:scale-[0.99] text-slate-900 font-semibold py-3.5 px-5 rounded-xl shadow-lg transition-all duration-200 cursor-pointer">
+        <svg class="w-5 h-5" viewBox="0 0 24 24">
+          <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+          <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+        </svg>
+        <span>Sign in with Google</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Google Account Chooser Mock Modal -->
+  <div id="googleAuthModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-white text-slate-900 rounded-2xl max-w-sm w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+        <div class="flex items-center gap-2">
+          <svg class="w-5 h-5" viewBox="0 0 24 24">
+            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+          </svg>
+          <span class="font-semibold text-sm text-slate-700">Sign in with Google</span>
+        </div>
+        <button onclick="closeGoogleAuthModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
+      </div>
+
+      <h3 class="font-bold text-lg mb-1">একটি একাউন্ট বেছে নিন</h3>
+      <p class="text-xs text-slate-500 mb-4">CricCast Pro ড্যাশবোর্ডে কন্টিনিউ করতে</p>
+
+      <div class="space-y-2 mb-4">
+        <button onclick="loginWithGoogle('Rafiqul Islam', 'rafiqul.sports@gmail.com')" class="w-full flex items-center gap-3 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 transition text-left">
+          <div class="w-9 h-9 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-sm">R</div>
+          <div>
+            <div class="font-semibold text-sm">Rafiqul Islam</div>
+            <div class="text-xs text-slate-500">rafiqul.sports@gmail.com</div>
+          </div>
+        </button>
+
+        <button onclick="loginWithGoogle('Broadcast Admin', 'admin.criclive@gmail.com')" class="w-full flex items-center gap-3 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 transition text-left">
+          <div class="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-sm">B</div>
+          <div>
+            <div class="font-semibold text-sm">Broadcast Admin</div>
+            <div class="text-xs text-slate-500">admin.criclive@gmail.com</div>
+          </div>
+        </button>
+      </div>
+
+      <div class="border-t border-slate-200 pt-3">
+        <label class="block text-xs font-semibold text-slate-600 mb-1.5">অথবা আপনার নিজের Gmail লিখুন:</label>
+        <form onsubmit="handleCustomGoogleLogin(event)" class="space-y-2">
+          <input type="text" id="customNameInput" placeholder="আপনার নাম (যেমন: Tanvir)" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500" />
+          <input type="email" id="customEmailInput" placeholder="example@gmail.com" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500" />
+          <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded-lg text-sm transition">
+            একাউন্ট দিয়ে লগইন করুন
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODULE 2: MAIN DASHBOARD & PRISM 13:1 BROADCAST OVERLAY
+  ========================================================== -->
+  <div id="appDashboard" class="hidden min-h-screen flex flex-col">
+
+    <!-- Top Admin Navbar -->
+    <header id="topNavbar" class="border-b border-white/10 bg-panel/80 backdrop-blur-md sticky top-0 z-30">
+      <div class="max-w-[1600px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="font-broadcast text-3xl tracking-wider uppercase leading-none">
+            CRIC<span class="text-neongreen">CAST</span>
+          </div>
+          <span class="px-2 py-0.5 rounded bg-neongreen/15 border border-neongreen/40 text-neongreen text-[11px] font-hud font-bold tracking-wider">
+            13:1 PRISM READY
+          </span>
+          <span id="syncStatusBadge" class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-[11px] text-slate-300">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Sync Ready
+          </span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- PRISM Live Setup Button -->
+          <button onclick="openPrismModal()" class="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 transition cursor-pointer shadow-[0_0_15px_rgba(147,51,234,0.4)]">
+            <span>📺 PRISM Live সেটআপ</span>
+          </button>
+
+          <!-- Fullscreen Overlay Button -->
+          <button onclick="toggleBroadcastMode(true)" class="px-3 py-1.5 rounded-lg bg-neongreen hover:brightness-110 text-black text-xs sm:text-sm font-bold flex items-center gap-1.5 transition cursor-pointer shadow-[0_0_15px_rgba(0,255,135,0.3)]">
+            <span>⛶ ফুলস্ক্রিন ওভারলে</span>
+          </button>
+
+          <div class="flex items-center gap-2 bg-white/5 border border-white/10 rounded-full pl-1.5 pr-3 py-1">
+            <div id="userAvatar" class="w-7 h-7 rounded-full bg-neongreen text-black font-bold text-xs flex items-center justify-center">U</div>
+            <div class="hidden md:block leading-tight">
+              <div id="userNameDisplay" class="text-xs font-semibold text-white">User</div>
+              <div id="userEmailDisplay" class="text-[10px] text-slate-400">user@gmail.com</div>
+            </div>
+            <button onclick="logout()" title="Logout" class="ml-1 text-slate-400 hover:text-crimson text-xs font-semibold pl-2 border-l border-white/10 cursor-pointer">
+              লগআউট
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Floating Controls in Broadcast Pure Mode (Hidden automatically in ?prism=1) -->
+    <div id="broadcastToolbar" class="hidden fixed top-3 right-3 z-50 flex flex-wrap items-center gap-2">
+      <button onclick="cycleBroadcastBg()" id="bgCycleBtn" class="px-3 py-1.5 rounded-lg bg-emerald-700/90 hover:bg-emerald-600 border border-white/20 text-white text-xs font-semibold backdrop-blur-md shadow-lg cursor-pointer">
+        🎨 BG: Dark
+      </button>
+      <button onclick="toggleFullscreen()" class="px-3 py-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-white/20 text-white text-xs font-semibold backdrop-blur-md shadow-lg cursor-pointer">
+        ⛶ Fullscreen
+      </button>
+      <button onclick="toggleBroadcastMode(false)" class="px-3 py-1.5 rounded-lg bg-black/90 hover:bg-black border border-white/25 text-white text-xs font-semibold backdrop-blur-md shadow-lg cursor-pointer">
+        ✕ কন্ট্রোল প্যানেল
+      </button>
+    </div>
+
+    <main id="mainContainer" class="flex-1 max-w-[1600px] w-full mx-auto px-2 sm:px-5 py-4 space-y-5">
+
+      <div id="overlayMetaRow" class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 px-1">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-red-500 live-dot"></span>
+          <span>Live 13:1 PRISM Broadcast Strip</span>
+          <span id="liveSizeReadout" class="px-2 py-0.5 rounded bg-white/5 border border-white/10 font-hud text-neongreen font-semibold">13:1</span>
+        </div>
+        <div class="text-[11px] text-slate-400">
+          * মোবাইল রোটেট (Landscape) করলে ওভারলেটি আরও বড় ও স্পষ্ট দেখাবে
+        </div>
+      </div>
+
+      <!-- =========================================================
+           MODULE 3 & 4: EXACT 13:1 ASPECT RATIO SCOREBOARD OVERLAY
+      ========================================================== -->
+      <section aria-label="13:1 Broadcast Scoreboard Overlay" class="w-full">
+        <div id="overlayStage" class="overlay-13-1">
+
+          <!-- SECTION 1: TEAM, SCORE, OVERS & CRR (31cqw) -->
+          <div class="hud-col-score shine-bar">
+            <div style="display:flex; flex-direction:column; justify-content:center; gap:0.25cqw;">
+              <div style="display:flex; align-items:center; gap:0.45cqw;">
+                <span style="width:0.6cqw; height:0.6cqw; border-radius:999px; background:#ff2a55;" class="live-dot"></span>
+                <span id="ovBattingTeam" style="background:#00ff87; color:#000; font-family:'Teko',sans-serif; font-weight:700; font-size:2.4cqw; line-height:0.9; padding:0.2cqw 0.65cqw; border-radius:0.35cqw; text-transform:uppercase;">
+                  BAN
+                </span>
+                <span style="font-family:'Rajdhani',sans-serif; font-size:1.15cqw; color:#94a3b8; font-weight:700;">
+                  VS <strong id="ovBowlingTeam" style="color:#fff;">IND</strong>
+                </span>
+              </div>
+              <div style="font-family:'Rajdhani',sans-serif; font-size:0.95cqw; color:#cbd5e1; letter-spacing:0.04em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:12cqw;" id="ovMatchTitle">
+                T20I • 1ST INN
+              </div>
+            </div>
+
+            <div style="display:flex; align-items:baseline; gap:0.7cqw;">
+              <span id="ovScore" style="font-family:'Teko',sans-serif; font-weight:700; font-size:5.3cqw; line-height:0.82; color:#fff; letter-spacing:-0.02em;">
+                0/0
+              </span>
+              <div style="display:flex; flex-direction:column; align-items:flex-end; justify-content:center; line-height:1;">
+                <span id="ovOvers" style="font-family:'Rajdhani',sans-serif; font-weight:700; font-size:2.55cqw; color:#00ff87;">
+                  0.0
+                </span>
+                <div style="display:flex; align-items:center; gap:0.4cqw; font-family:'Rajdhani',sans-serif; font-size:1.05cqw; color:#cbd5e1; font-weight:600;">
+                  <span>CRR <strong id="ovCRR" style="color:#fff;">0.00</strong></span>
+                  <span id="ovTargetBadge" class="hidden" style="background:rgba(245,158,11,0.22); border:0.08cqw solid rgba(251,191,36,0.6); color:#fcd34d; padding:0 0.35cqw; border-radius:0.25cqw;">
+                    T:<span id="ovTargetVal">185</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION 2: BATTERS (32cqw) -->
+          <div class="hud-col-batters">
+            <div class="hud-row-box hud-striker-bg">
+              <div style="display:flex; align-items:center; gap:0.5cqw; min-width:0; max-width:17cqw;">
+                <span style="width:0.55cqw; height:0.55cqw; border-radius:999px; background:#00ff87; flex-shrink:0;"></span>
+                <span id="ovStrikerName" style="font-family:'Rajdhani',sans-serif; font-weight:700; font-size:1.85cqw; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                  Opener 1
+                </span>
+                <span style="color:#00ff87; font-weight:700; font-size:1.7cqw; flex-shrink:0;">*</span>
+              </div>
+              <div style="display:flex; align-items:baseline; gap:0.65cqw; font-family:'Rajdhani',sans-serif; flex-shrink:0;">
+                <span style="font-weight:700; font-size:2cqw; color:#fff;">
+                  <span id="ovStrikerRuns">0</span><span id="ovStrikerBalls" style="font-size:1.25cqw; color:#cbd5e1; margin-left:0.15cqw;">(0)</span>
+                </span>
+                <span style="font-size:1.15cqw; color:#00ff87; font-weight:700; width:4.5cqw; text-align:right;">
+                  SR <span id="ovStrikerSR">0.0</span>
+                </span>
+              </div>
+            </div>
+
+            <div class="hud-row-box">
+              <div style="display:flex; align-items:center; gap:0.5cqw; min-width:0; max-width:17cqw;">
+                <span style="width:0.45cqw; height:0.45cqw; border-radius:999px; background:#64748b; flex-shrink:0;"></span>
+                <span id="ovNonStrikerName" style="font-family:'Rajdhani',sans-serif; font-weight:600; font-size:1.7cqw; color:#cbd5e1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                  Opener 2
+                </span>
+              </div>
+              <div style="display:flex; align-items:baseline; gap:0.65cqw; font-family:'Rajdhani',sans-serif; flex-shrink:0;">
+                <span style="font-weight:700; font-size:1.85cqw; color:#e2e8f0;">
+                  <span id="ovNonStrikerRuns">0</span><span id="ovNonStrikerBalls" style="font-size:1.2cqw; color:#94a3b8; margin-left:0.15cqw;">(0)</span>
+                </span>
+                <span style="font-size:1.15cqw; color:#94a3b8; font-weight:600; width:4.5cqw; text-align:right;">
+                  SR <span id="ovNonStrikerSR">0.0</span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION 3: BOWLER & THIS OVER RUNS + BALLS (37cqw) -->
+          <div class="hud-col-bowler">
+            <!-- Bowler Row -->
+            <div class="hud-row-box" style="padding:0 0.3cqw; gap:0.5cqw;">
+              <div style="display:flex; align-items:center; gap:0.45cqw; min-width:0; flex:1;">
+                <span style="background:rgba(0,217,255,0.2); border:0.08cqw solid rgba(0,217,255,0.45); color:#00d9ff; font-family:'Rajdhani',sans-serif; font-weight:700; font-size:1.05cqw; padding:0.1cqw 0.45cqw; border-radius:0.25cqw; flex-shrink:0;">
+                  BOWL
+                </span>
+                <span id="ovBowlerName" style="font-family:'Rajdhani',sans-serif; font-weight:700; font-size:1.8cqw; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block;">
+                  Bowler 1
+                </span>
+              </div>
+              <div style="font-family:'Rajdhani',sans-serif; font-weight:700; font-size:1.8cqw; color:#fff; flex-shrink:0;">
+                <span id="ovBowlerFig">0.0-0-0</span>
+                <span id="ovBowlerEco" style="font-size:1.2cqw; color:#00d9ff; margin-left:0.3cqw;">(0.0)</span>
+              </div>
+            </div>
+
+            <!-- This Over Runs & Current Over Balls Row -->
+            <div class="hud-row-box" style="padding:0 0.3cqw; border-top:0.08cqw solid rgba(255,255,255,0.1); gap:0.5cqw;">
+              <span id="ovThisOverRuns" style="font-family:'Rajdhani',sans-serif; font-weight:700; font-size:1.15cqw; color:#00ff87; background:rgba(0,255,135,0.12); border:0.08cqw solid rgba(0,255,135,0.3); padding:0.1cqw 0.45cqw; border-radius:0.3cqw; white-space:nowrap; flex-shrink:0;">
+                THIS OVER: 0
+              </span>
+              <div id="recentBallsContainer" class="no-scrollbar" style="display:flex; align-items:center; justify-content:flex-end; gap:0.35cqw; overflow-x:auto; flex:1;">
+              </div>
+            </div>
+          </div>
+
+          <!-- SPECIAL 13:1 ANIMATION OVERLAY (FOUR / SIX / WICKET) -->
+          <div id="animationOverlay" style="position:absolute; inset:0; z-index:40; display:none; align-items:center; justify-content:center; gap:2.5cqw; backdrop-filter:blur(6px);">
+            <div id="animSubTitle" style="font-family:'Rajdhani',sans-serif; font-weight:700; font-size:2cqw; letter-spacing:0.25em; text-transform:uppercase;">
+              CRACKING BOUNDARY
+            </div>
+            <div id="animMainText" style="font-family:'Teko',sans-serif; font-weight:700; font-size:6.6cqw; line-height:0.82; letter-spacing:0.04em; text-transform:uppercase; text-shadow:0 0.3cqw 1.5cqw rgba(0,0,0,0.85);">
+              FOUR!
+            </div>
+            <div id="animBadgeRight" style="font-family:'Rajdhani',sans-serif; font-weight:700; font-size:1.7cqw; padding:0.25cqw 1.2cqw; border-radius:999px; text-transform:uppercase;">
+              +4 RUNS
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- =========================================================
+           MODULE 5: INTERACTIVE CONTROL PANEL
+      ========================================================== -->
+      <section id="controlPanel" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+        <!-- Scoring Controls (7 cols) -->
+        <div class="lg:col-span-7 bg-panel border border-white/10 rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+            <div>
+              <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                <span class="w-2 h-5 bg-neongreen rounded-full"></span>
+                স্কোরিং কন্ট্রোল প্যানেল
+              </h2>
+              <p id="ctrlOverStatus" class="text-xs text-neongreen font-semibold mt-0.5">
+                ওভার: 0.0 (১ম ওভার) | এই ওভারের রান: 0
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="undoLastAction()" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-xs font-semibold text-slate-200 transition cursor-pointer">
+                ↩ Undo
+              </button>
+              <button onclick="resetMatchConfirm()" class="px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-xs font-semibold text-red-400 transition cursor-pointer">
+                ↺ Reset
+              </button>
+            </div>
+          </div>
+
+          <!-- Standard Runs Buttons -->
+          <div>
+            <div class="text-xs uppercase tracking-wider text-slate-400 font-hud mb-2">রান যোগ করুন (Legal Delivery)</div>
+            <div class="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+              <button onclick="addRuns(0)" class="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-white/10 font-hud font-bold text-xl transition cursor-pointer">
+                0 <span class="block text-[10px] font-normal text-slate-400">DOT</span>
+              </button>
+              <button onclick="addRuns(1)" class="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-white/10 font-hud font-bold text-xl transition cursor-pointer">
+                +1 <span class="block text-[10px] font-normal text-slate-400">SINGLE</span>
+              </button>
+              <button onclick="addRuns(2)" class="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-white/10 font-hud font-bold text-xl transition cursor-pointer">
+                +2 <span class="block text-[10px] font-normal text-slate-400">DOUBLE</span>
+              </button>
+              <button onclick="addRuns(3)" class="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-white/10 font-hud font-bold text-xl transition cursor-pointer">
+                +3 <span class="block text-[10px] font-normal text-slate-400">TRIPLE</span>
+              </button>
+              <button onclick="addRuns(4)" class="py-3 rounded-xl bg-neoncyan/15 hover:bg-neoncyan/25 active:scale-95 border border-neoncyan/50 text-neoncyan font-hud font-bold text-2xl shadow-[0_0_20px_rgba(0,217,255,0.15)] transition cursor-pointer">
+                4 <span class="block text-[10px] font-semibold">FOUR!</span>
+              </button>
+              <button onclick="addRuns(6)" class="py-3 rounded-xl bg-neongreen/15 hover:bg-neongreen/25 active:scale-95 border border-neongreen/50 text-neongreen font-hud font-bold text-2xl shadow-[0_0_20px_rgba(0,255,135,0.2)] transition cursor-pointer">
+                6 <span class="block text-[10px] font-semibold">SIX!</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- WIDE (1 to 6) -->
+          <div class="bg-amber-500/5 border border-amber-500/25 rounded-xl p-3">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-amber-300 uppercase tracking-wider font-hud">WIDE (WD) এক্সট্রা রান</span>
+              <span class="text-[11px] text-slate-400">টিম ও বোলারে রান যোগ হবে</span>
+            </div>
+            <div class="grid grid-cols-6 gap-2">
+              <button onclick="addExtraRun('WD', 1)" class="py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 active:scale-95 border border-amber-500/40 text-amber-200 font-hud font-bold text-base transition cursor-pointer">WD 1</button>
+              <button onclick="addExtraRun('WD', 2)" class="py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 active:scale-95 border border-amber-500/40 text-amber-200 font-hud font-bold text-base transition cursor-pointer">WD 2</button>
+              <button onclick="addExtraRun('WD', 3)" class="py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 active:scale-95 border border-amber-500/40 text-amber-200 font-hud font-bold text-base transition cursor-pointer">WD 3</button>
+              <button onclick="addExtraRun('WD', 4)" class="py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 active:scale-95 border border-amber-500/40 text-amber-200 font-hud font-bold text-base transition cursor-pointer">WD 4</button>
+              <button onclick="addExtraRun('WD', 5)" class="py-2 rounded-lg bg-amber-500/25 hover:bg-amber-500/40 active:scale-95 border border-amber-400 text-amber-100 font-hud font-bold text-base transition cursor-pointer">WD 5</button>
+              <button onclick="addExtraRun('WD', 6)" class="py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 active:scale-95 border border-amber-500/40 text-amber-200 font-hud font-bold text-base transition cursor-pointer">WD 6</button>
+            </div>
+          </div>
+
+          <!-- NO BALL (1 to 6 + 7) -->
+          <div class="bg-orange-500/5 border border-orange-500/25 rounded-xl p-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <span class="text-xs font-bold text-orange-300 uppercase tracking-wider font-hud">NO BALL (NB) এক্সট্রা রান</span>
+              <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
+                <input type="checkbox" id="nbAddBatterRuns" checked class="accent-orange-400" />
+                <span>ব্যাটারের রান যোগ হবে (n-1)</span>
+              </label>
+            </div>
+            <div class="grid grid-cols-7 gap-1.5 sm:gap-2">
+              <button onclick="addExtraRun('NB', 1)" class="py-2 rounded-lg bg-orange-500/15 hover:bg-orange-500/30 active:scale-95 border border-orange-500/40 text-orange-200 font-hud font-bold text-sm sm:text-base transition cursor-pointer">NB 1</button>
+              <button onclick="addExtraRun('NB', 2)" class="py-2 rounded-lg bg-orange-500/15 hover:bg-orange-500/30 active:scale-95 border border-orange-500/40 text-orange-200 font-hud font-bold text-sm sm:text-base transition cursor-pointer">NB 2</button>
+              <button onclick="addExtraRun('NB', 3)" class="py-2 rounded-lg bg-orange-500/15 hover:bg-orange-500/30 active:scale-95 border border-orange-500/40 text-orange-200 font-hud font-bold text-sm sm:text-base transition cursor-pointer">NB 3</button>
+              <button onclick="addExtraRun('NB', 4)" class="py-2 rounded-lg bg-orange-500/15 hover:bg-orange-500/30 active:scale-95 border border-orange-500/40 text-orange-200 font-hud font-bold text-sm sm:text-base transition cursor-pointer">NB 4</button>
+              <button onclick="addExtraRun('NB', 5)" class="py-2 rounded-lg bg-orange-500/25 hover:bg-orange-500/40 active:scale-95 border border-orange-400 text-orange-100 font-hud font-bold text-sm sm:text-base transition cursor-pointer">NB 5</button>
+              <button onclick="addExtraRun('NB', 6)" class="py-2 rounded-lg bg-orange-500/15 hover:bg-orange-500/30 active:scale-95 border border-orange-500/40 text-orange-200 font-hud font-bold text-sm sm:text-base transition cursor-pointer">NB 6</button>
+              <button onclick="addExtraRun('NB', 7)" title="No Ball + Six" class="py-2 rounded-lg bg-neongreen/20 hover:bg-neongreen/35 active:scale-95 border border-neongreen/60 text-neongreen font-hud font-bold text-sm sm:text-base transition cursor-pointer">NB+6</button>
+            </div>
+          </div>
+
+          <!-- Strike Swap & Wicket -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="swapStrike()" class="py-3 px-3 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 active:scale-95 border border-indigo-500/40 text-indigo-300 font-bold text-sm transition cursor-pointer">
+              ⇄ স্ট্রাইক বদল (Swap)
+            </button>
+            <button onclick="openWicketModal()" class="py-3 px-3 rounded-xl bg-crimson/20 hover:bg-crimson/35 active:scale-95 border border-crimson text-crimson font-bold text-sm shadow-[0_0_20px_rgba(255,42,85,0.2)] transition cursor-pointer">
+              ☝ WICKET (OUT!)
+            </button>
+          </div>
+        </div>
+
+        <!-- Player & Match Management Panel (5 cols) -->
+        <div class="lg:col-span-5 bg-panel border border-white/10 rounded-2xl p-5 flex flex-col justify-between space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+            <div>
+              <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                <span class="w-2 h-5 bg-neoncyan rounded-full"></span>
+                প্লেয়ার ও টিম ম্যানেজমেন্ট
+              </h2>
+              <p class="text-xs text-slate-400">প্লেয়ারের নাম লিখে "আপডেট" চাপুন</p>
+            </div>
+            <div class="flex gap-1.5">
+              <button onclick="openSquadModal()" class="px-2.5 py-1.5 rounded-lg bg-neongreen/15 hover:bg-neongreen/25 border border-neongreen/40 text-neongreen text-xs font-semibold transition cursor-pointer">
+                + স্কোয়াড
+              </button>
+              <button onclick="openEditPlayersModal()" class="px-2.5 py-1.5 rounded-lg bg-neoncyan/15 hover:bg-neoncyan/25 border border-neoncyan/40 text-neoncyan text-xs font-semibold transition cursor-pointer">
+                ✎ টিম/টার্গেট
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-3.5">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">স্ট্রাইকার ব্যাটার (Striker *)</label>
+              <div class="flex gap-2">
+                <input id="ctrlStrikerInput" type="text" onkeydown="if(event.key==='Enter')quickUpdatePlayer('striker')" class="flex-1 bg-black/40 border border-white/15 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-neongreen" />
+                <button onclick="quickUpdatePlayer('striker')" class="px-3.5 py-2 bg-neongreen text-black font-bold text-xs rounded-lg hover:brightness-110 transition cursor-pointer">আপডেট</button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">নন-স্ট্রাইকার ব্যাটার (Non-Striker)</label>
+              <div class="flex gap-2">
+                <input id="ctrlNonStrikerInput" type="text" onkeydown="if(event.key==='Enter')quickUpdatePlayer('nonStriker')" class="flex-1 bg-black/40 border border-white/15 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-neongreen" />
+                <button onclick="quickUpdatePlayer('nonStriker')" class="px-3.5 py-2 bg-white/15 hover:bg-white/25 text-white font-bold text-xs rounded-lg transition cursor-pointer">আপডেট</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-xs text-slate-400">বর্তমান বোলার (Current Bowler)</label>
+                <label class="inline-flex items-center gap-1 text-[11px] text-neoncyan cursor-pointer">
+                  <input type="checkbox" id="freshOverOnBowlerChange" checked class="accent-neoncyan" />
+                  <span>ফ্রেশ ওভার (বল ও রান 0)</span>
+                </label>
+              </div>
+              <div class="flex gap-2">
+                <input id="ctrlBowlerInput" type="text" placeholder="বোলারের নাম..." onkeydown="if(event.key==='Enter')quickUpdateBowler()" class="flex-1 bg-black/40 border border-white/15 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-neoncyan" />
+                <button onclick="quickUpdateBowler()" class="px-3 py-2 bg-neoncyan text-black font-bold text-xs rounded-lg hover:brightness-110 transition cursor-pointer">আপডেট</button>
+                <button onclick="openEndOfOverModal(false)" class="px-2.5 py-2 bg-white/15 hover:bg-white/25 text-white font-bold text-xs rounded-lg transition cursor-pointer">লিস্ট</button>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-1">* নতুন বোলার লিখে <strong>আপডেট</strong> চাপলে সাথে সাথেই রান `0` হয়ে আপডেট হবে।</p>
+            </div>
+          </div>
+        </div>
+
+      </section>
+    </main>
+  </div>
+
+  <!-- =========================================================
+       POPUP MODALS: PRISM SETUP, WICKET, END-OF-OVER, SQUAD, MATCH
+  ========================================================== -->
+
+  <!-- 0. PRISM Live Studio Setup & Remote Link Modal -->
+  <div id="prismModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-panel border border-purple-500/60 rounded-2xl max-w-lg w-full p-6 shadow-[0_0_50px_rgba(147,51,234,0.3)] max-h-[90vh] overflow-y-auto space-y-4">
+      <div class="flex items-center justify-between border-b border-white/10 pb-2">
+        <h3 class="text-lg font-bold text-white flex items-center gap-2">
+          <span>📺 PRISM Live Studio ইন্টিগ্রেশন</span>
+        </h3>
+        <button onclick="closePrismModal()" class="text-slate-400 hover:text-white text-xl">&times;</button>
+      </div>
+
+      <!-- Background & Position Options -->
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">PRISM ব্যাকগ্রাউন্ড</label>
+          <select id="prismBgSelect" onchange="updatePrismUrl()" class="w-full bg-black/50 border border-white/15 rounded-lg px-3 py-2 text-xs text-white">
+            <option value="transparent" selected>Transparent (ক্যামেরার ওপর ভাসবে)</option>
+            <option value="green">Chroma Green (#00b140)</option>
+            <option value="dark">Dark Studio</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">ওভারলে পজিশন</label>
+          <select id="prismPosSelect" onchange="updatePrismUrl()" class="w-full bg-black/50 border border-white/15 rounded-lg px-3 py-2 text-xs text-white">
+            <option value="bottom" selected>নিচে (Lower-Third)</option>
+            <option value="top">উপরে (Top Bar)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Generated URL Box -->
+      <div>
+        <label class="block text-xs text-purple-300 font-semibold mb-1">PRISM Web Source URL (রিমোট সিঙ্কসহ):</label>
+        <div class="flex gap-2">
+          <input id="prismUrlOutput" type="text" readonly class="flex-1 bg-black/60 border border-purple-500/40 rounded-lg px-3 py-2 text-xs text-neongreen font-mono" />
+          <button onclick="copyPrismUrl()" class="px-3.5 py-2 bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs rounded-lg cursor-pointer shrink-0">কপি URL</button>
+        </div>
+        <div class="flex items-center justify-between mt-2">
+          <span id="prismModalPeerStatus" class="text-[11px] text-slate-400">Room ID: <strong class="text-white" id="roomIdLabel">---</strong></span>
+          <button onclick="previewPrismWindow()" class="text-xs text-neoncyan hover:underline font-semibold cursor-pointer">↗ নতুন ট্যাবে প্রিভিউ দেখুন</button>
+        </div>
+      </div>
+
+      <!-- Step-by-Step Bengali Guide -->
+      <div class="bg-white/5 border border-white/10 rounded-xl p-3.5 text-xs text-slate-300 space-y-1.5 leading-relaxed">
+        <div class="font-bold text-neongreen mb-1">PRISM Live অ্যাপে ব্যবহারের নিয়ম:</div>
+        <p>১. প্রথমে এই পেজটি একটি অনলাইন হোস্টিংয়ে (যেমন <strong>GitHub Pages / Netlify / Vercel</strong>) আপলোড করলে ২টি মোবাইল থেকেই লাইভ সিঙ্ক করতে পারবেন।</p>
+        <p>২. <strong>১ম ফোনে (ক্যামেরা):</strong> PRISM Live Studio ওপেন করে ফোন <strong>Landscape</strong> করুন → স্ক্রিনে ডান/বামে সোয়াইপ করে <strong>Web Widget</strong> সিলেক্ট করুন → উপরের <strong>PRISM URL</strong> পেস্ট করুন।</p>
+        <p>৩. <strong>সাইজ সেটিং (13:1):</strong> Web Widget-এর প্রস্থ পুরো স্ক্রিন (Width: 100% / 1920px) এবং উচ্চতা অনুপাত <strong>13:1</strong> (~148px) বা ফুল পেজ রাখুন। Transparent মোড চালু থাকায় সরাসরি ভিডিওর নিচে স্কোরবোর্ড বসবে!</p>
+        <p>৪. <strong>২য় ফোনে (স্কোরার):</strong> এই কন্ট্রোল প্যানেল থেকে রান/আউট/বোলার আপডেট করলেই সাথে সাথে ১ম ফোনের PRISM লাইভে আপডেট হয়ে যাবে।</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1. Wicket Modal -->
+  <div id="wicketModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-panel border border-crimson/60 rounded-2xl max-w-md w-full p-6 shadow-[0_0_50px_rgba(255,42,85,0.3)] max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-white/10 pb-2 mb-3">
+        <span class="text-crimson font-broadcast text-3xl uppercase tracking-wide">☝ WICKET FALLEN!</span>
+        <button onclick="closeWicketModal()" class="text-slate-400 hover:text-white text-xl">&times;</button>
+      </div>
+
+      <form onsubmit="confirmWicket(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs text-slate-300 mb-1.5 font-semibold">কোন ব্যাটার আউট হয়েছেন?</label>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-white/15 bg-black/40 cursor-pointer has-[:checked]:border-crimson has-[:checked]:bg-crimson/15">
+              <input type="radio" name="outBatterRole" value="striker" checked class="accent-crimson" />
+              <span id="wicketStrikerLabel" class="text-xs font-bold truncate">Striker</span>
+            </label>
+            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-white/15 bg-black/40 cursor-pointer has-[:checked]:border-crimson has-[:checked]:bg-crimson/15">
+              <input type="radio" name="outBatterRole" value="nonStriker" class="accent-crimson" />
+              <span id="wicketNonStrikerLabel" class="text-xs font-bold truncate">Non-Striker</span>
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-300 mb-1.5 font-semibold">স্কোয়াড থেকে নতুন ব্যাটার সিলেক্ট করুন (ঐচ্ছিক):</label>
+          <div id="wicketSquadChips" class="flex flex-wrap gap-1.5 mb-2"></div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-300 mb-1 font-semibold">নতুন ব্যাটারের নাম লিখুন *</label>
+          <input id="newBatterInput" type="text" placeholder="যেমন: Shakib Al Hasan" required class="w-full bg-black/50 border border-white/20 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-crimson" />
+        </div>
+
+        <div class="flex gap-2 justify-end pt-2">
+          <button type="button" onclick="closeWicketModal()" class="px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold">বাতিল</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-crimson hover:brightness-110 text-white text-xs font-bold shadow-lg">আউট কনফার্ম ও নতুন ব্যাটার অ্যাড</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. End of Over Modal -->
+  <div id="endOverModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-panel border border-neoncyan/60 rounded-2xl max-w-md w-full p-6 shadow-[0_0_50px_rgba(0,217,255,0.25)] max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-white/10 pb-2 mb-3">
+        <div>
+          <span id="endOverBadge" class="inline-block px-2 py-0.5 rounded bg-neoncyan/20 text-neoncyan text-[10px] font-bold uppercase tracking-wider mb-1">OVER COMPLETED</span>
+          <h3 id="endOverTitle" class="font-broadcast text-3xl uppercase tracking-wide text-white leading-none">নতুন বোলার সিলেক্ট / অ্যাড করুন</h3>
+        </div>
+        <button onclick="closeEndOfOverModal()" class="text-slate-400 hover:text-white text-xl">&times;</button>
+      </div>
+
+      <p id="endOverSummaryText" class="text-xs text-slate-300 bg-white/5 border border-white/10 rounded-lg p-2.5 mb-4"></p>
+
+      <form onsubmit="confirmNewBowler(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs text-slate-300 mb-1.5 font-semibold">পূর্ববর্তী বোলার বা স্কোয়াড থেকে বেছে নিন:</label>
+          <div id="bowlerHistoryChips" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-300 mb-1 font-semibold">নতুন বোলারের নাম *</label>
+          <input id="newBowlerInput" type="text" placeholder="যেমন: Mustafizur Rahman" required class="w-full bg-black/50 border border-white/20 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-neoncyan" />
+        </div>
+
+        <div class="flex gap-2 justify-end pt-2">
+          <button type="button" onclick="closeEndOfOverModal()" class="px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold">পরে করব</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-neoncyan text-black text-xs font-bold hover:brightness-110">বোলার কনফার্ম করুন</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. Squad Management Modal -->
+  <div id="squadModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-panel border border-neongreen/40 rounded-2xl max-w-md w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-white/10 pb-2 mb-4">
+        <h3 class="text-lg font-bold text-white">টিম স্কোয়াড ম্যানেজার</h3>
+        <button onclick="closeSquadModal()" class="text-slate-400 hover:text-white text-xl">&times;</button>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs text-neongreen font-semibold mb-1">ব্যাটিং স্কোয়াডে প্লেয়ার যোগ করুন</label>
+          <div class="flex gap-2 mb-2">
+            <input id="addBatSquadInput" type="text" placeholder="ব্যাটারের নাম..." class="flex-1 bg-black/50 border border-white/15 rounded-lg px-3 py-2 text-sm" />
+            <button onclick="addPlayerToSquad('batting')" class="px-3 py-2 bg-neongreen text-black font-bold text-xs rounded-lg">+ অ্যাড</button>
+          </div>
+          <div id="batSquadList" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <div class="border-t border-white/10 pt-3">
+          <label class="block text-xs text-neoncyan font-semibold mb-1">বোলিং স্কোয়াডে প্লেয়ার যোগ করুন</label>
+          <div class="flex gap-2 mb-2">
+            <input id="addBowlSquadInput" type="text" placeholder="বোলারের নাম..." class="flex-1 bg-black/50 border border-white/15 rounded-lg px-3 py-2 text-sm" />
+            <button onclick="addPlayerToSquad('bowling')" class="px-3 py-2 bg-neoncyan text-black font-bold text-xs rounded-lg">+ অ্যাড</button>
+          </div>
+          <div id="bowlSquadList" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Edit Teams & Match Modal -->
+  <div id="editMatchModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-panel border border-white/15 rounded-2xl max-w-md w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <h3 class="text-lg font-bold text-white mb-4 border-b border-white/10 pb-2">টিম ও ম্যাচ সেটিংস</h3>
+      <form onsubmit="saveMatchSettings(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">ম্যাচ টাইটেল</label>
+          <input id="editMatchTitle" type="text" required class="w-full bg-black/50 border border-white/15 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">ব্যাটিং টিম (Short)</label>
+            <input id="editBattingTeam" type="text" maxlength="5" required class="w-full bg-black/50 border border-white/15 rounded-lg px-3 py-2 text-sm uppercase" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">বোলিং টিম (Short)</label>
+            <input id="editBowlingTeam" type="text" maxlength="5" required class="w-full bg-black/50 border border-white/15 rounded-lg px-3 py-2 text-sm uppercase" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">টার্গেট রান (ঐচ্ছিক)</label>
+          <input id="editTarget" type="number" min="1" placeholder="যেমন: 185" class="w-full bg-black/50 border border-white/15 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div class="flex gap-2 justify-end pt-3">
+          <button type="button" onclick="closeEditPlayersModal()" class="px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold">বাতিল</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-neongreen text-black text-xs font-bold">সেভ করুন</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 border border-neongreen/40 text-white text-xs font-semibold shadow-xl"></div>
+
+  <!-- =========================================================
+       JAVASCRIPT: AUTH, STATE, FIXED BOWLER & PRISM LIVE SYNC
+  ========================================================== -->
+  <script>
+    const AUTH_KEY = 'criccast_auth_user';
+    const STATE_KEY = 'criccast_match_state_v3';
+    const ROOM_KEY = 'criccast_prism_room_id';
+
+    // URL Parameters for PRISM Live Overlay Mode
+    const urlParams = new URLSearchParams(window.location.search);
+    const IS_PRISM_MODE = urlParams.get('prism') === '1' || urlParams.get('overlay') === '1';
+    const PRISM_BG = urlParams.get('bg') || 'transparent';
+    const PRISM_POS = urlParams.get('pos') || 'bottom';
+    const PRISM_ROOM = urlParams.get('room') || '';
+
+    function toSafeInt(val, fallback = 0) {
+      const n = Number(val);
+      return Number.isFinite(n) && n >= 0 ? Math.floor(n) : fallback;
+    }
+
+    // ---------- 1. MATCH STATE (CLEAN PER-OVER & PER-BOWLER TRACKING) ----------
+    const defaultMatchState = () => ({
+      matchTitle: 'T20 LIVE MATCH',
+      battingTeam: 'BAN',
+      bowlingTeam: 'IND',
+      target: null,
+      runs: 0,
+      wickets: 0,
+      legalBalls: 0,
+      striker: { name: 'Opener 1', runs: 0, balls: 0 },
+      nonStriker: { name: 'Opener 2', runs: 0, balls: 0 },
+      currentBowlerName: 'Opening Bowler',
+      bowlers: {
+        'Opening Bowler': { name: 'Opening Bowler', balls: 0, runs: 0, wickets: 0 }
+      },
+      battingSquad: ['Litton Das', 'Tanzid Tamim', 'Najmul Shanto', 'Towhid Hridoy', 'Mahmudullah', 'Shakib Al Hasan', 'Jaker Ali', 'Taskin Ahmed'],
+      bowlingSquad: ['Jasprit Bumrah', 'Arshdeep Singh', 'Hardik Pandya', 'Kuldeep Yadav', 'Axar Patel'],
+      outBatters: [],
+      currentOverBalls: [],
+      thisOverRuns: 0,
+      overJustEnded: false
+    });
+
+    function loadSanitizedState() {
+      let raw = null;
+      try { raw = JSON.parse(localStorage.getItem(STATE_KEY)); } catch (e) { raw = null; }
+      const state = raw || defaultMatchState();
+
+      state.runs = toSafeInt(state.runs, 0);
+      state.wickets = toSafeInt(state.wickets, 0);
+      state.legalBalls = toSafeInt(state.legalBalls, 0);
+      state.thisOverRuns = toSafeInt(state.thisOverRuns, 0);
+      state.overJustEnded = Boolean(state.overJustEnded);
+
+      if (!state.striker || typeof state.striker !== 'object') state.striker = { name: 'Opener 1', runs: 0, balls: 0 };
+      state.striker.runs = toSafeInt(state.striker.runs, 0);
+      state.striker.balls = toSafeInt(state.striker.balls, 0);
+
+      if (!state.nonStriker || typeof state.nonStriker !== 'object') state.nonStriker = { name: 'Opener 2', runs: 0, balls: 0 };
+      state.nonStriker.runs = toSafeInt(state.nonStriker.runs, 0);
+      state.nonStriker.balls = toSafeInt(state.nonStriker.balls, 0);
+
+      if (!state.bowlers || typeof state.bowlers !== 'object') state.bowlers = {};
+      Object.keys(state.bowlers).forEach(k => {
+        const b = state.bowlers[k];
+        if (b && typeof b === 'object') {
+          b.balls = toSafeInt(b.balls, 0);
+          b.runs = toSafeInt(b.runs, 0);
+          b.wickets = toSafeInt(b.wickets, 0);
+        }
+      });
+
+      if (!state.currentBowlerName) state.currentBowlerName = 'Opening Bowler';
+      if (!Array.isArray(state.battingSquad)) state.battingSquad = [];
+      if (!Array.isArray(state.bowlingSquad)) state.bowlingSquad = [];
+      if (!Array.isArray(state.outBatters)) state.outBatters = [];
+      if (!Array.isArray(state.currentOverBalls)) state.currentOverBalls = [];
+      return state;
+    }
+
+    let matchState = loadSanitizedState();
+    let historyStack = [];
+
+    function getCurrentBowler() {
+      const bName = matchState.currentBowlerName || 'Bowler';
+      if (!matchState.bowlers[bName]) {
+        matchState.bowlers[bName] = { name: bName, balls: 0, runs: 0, wickets: 0 };
+      }
+      return matchState.bowlers[bName];
+    }
+
+    // ---------- 2. REAL-TIME SYNC (BroadcastChannel + PeerJS + LocalStorage) ----------
+    let syncChannel = null;
+    try { syncChannel = new BroadcastChannel('criccast_prism_channel'); } catch (e) {}
+
+    let myRoomId = localStorage.getItem(ROOM_KEY);
+    if (!myRoomId) {
+      myRoomId = 'cric' + Math.floor(1000 + Math.random() * 9000);
+      localStorage.setItem(ROOM_KEY, myRoomId);
+    }
+
+    let peerInstance = null;
+    let connectedClients = [];
+
+    function initSyncSystem() {
+      // Listen to same-device tabs
+      if (syncChannel) {
+        syncChannel.onmessage = (ev) => {
+          if (ev.data && ev.data.type === 'SYNC_STATE') {
+            matchState = ev.data.state;
+            renderOverlay();
+            if (ev.data.anim) triggerSpecialAnimation(ev.data.anim);
+          }
+        };
+      }
+
+      window.addEventListener('storage', (e) => {
+        if (e.key === STATE_KEY && e.newValue) {
+          try {
+            matchState = JSON.parse(e.newValue);
+            renderOverlay();
+          } catch (err) {}
+        }
+      });
+
+      // Initialize PeerJS for 2-phone remote sync if library loaded
+      if (typeof Peer === 'undefined') return;
+
+      try {
+        if (IS_PRISM_MODE && PRISM_ROOM) {
+          // PRISM Receiver connects to Controller Room
+          peerInstance = new Peer();
+          peerInstance.on('open', () => {
+            const connectToHost = () => {
+              const conn = peerInstance.connect(PRISM_ROOM, { reliable: true });
+              conn.on('data', (data) => {
+                if (data && data.type === 'SYNC_STATE') {
+                  matchState = data.state;
+                  renderOverlay();
+                  if (data.anim) triggerSpecialAnimation(data.anim);
+                }
+              });
+              conn.on('close', () => setTimeout(connectToHost, 3000));
+            };
+            connectToHost();
+          });
+        } else if (!IS_PRISM_MODE) {
+          // Controller acts as Host with fixed Room ID
+          peerInstance = new Peer(myRoomId);
+          peerInstance.on('open', () => {
+            updateSyncBadge('PRISM Sync Active', 'bg-neongreen');
+          });
+          peerInstance.on('connection', (conn) => {
+            connectedClients.push(conn);
+            updateSyncBadge(`Connected (${connectedClients.length})`, 'bg-neongreen');
+            conn.on('open', () => {
+              conn.send({ type: 'SYNC_STATE', state: matchState, anim: null });
+            });
+            conn.on('close', () => {
+              connectedClients = connectedClients.filter(c => c !== conn);
+              updateSyncBadge(connectedClients.length ? `Connected (${connectedClients.length})` : 'PRISM Sync Active', 'bg-neongreen');
+            });
+          });
+          peerInstance.on('error', () => {
+            updateSyncBadge('Local Sync Mode', 'bg-amber-400');
+          });
+        }
+      } catch (e) {}
+    }
+
+    function updateSyncBadge(text, dotClass) {
+      const badge = document.getElementById('syncStatusBadge');
+      if (badge) {
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${dotClass}"></span> ${text}`;
+      }
+    }
+
+    function saveAndSyncState(animType = null) {
+      localStorage.setItem(STATE_KEY, JSON.stringify(matchState));
+      const payload = { type: 'SYNC_STATE', state: matchState, anim: animType };
+
+      if (syncChannel) {
+        try { syncChannel.postMessage(payload); } catch (e) {}
+      }
+      connectedClients.forEach(conn => {
+        if (conn.open) {
+          try { conn.send(payload); } catch (e) {}
+        }
+      });
+    }
+
+    // ---------- 3. AUTHENTICATION & PRISM AUTO-BOOT ----------
+    function checkBootMode() {
+      if (IS_PRISM_MODE) {
+        // Bypass login completely for PRISM Live Web Widget
+        document.getElementById('loginScreen').classList.add('hidden');
+        document.getElementById('appDashboard').classList.remove('hidden');
+        document.getElementById('topNavbar').classList.add('hidden');
+        document.getElementById('controlPanel').classList.add('hidden');
+        document.getElementById('overlayMetaRow').classList.add('hidden');
+        document.getElementById('broadcastToolbar').classList.add('hidden');
+
+        // Apply PRISM Background
+        document.body.classList.remove('stadium-bg', 'chroma-mode', 'transparent-mode');
+        if (PRISM_BG === 'transparent') document.body.classList.add('transparent-mode');
+        else if (PRISM_BG === 'green') document.body.classList.add('chroma-mode');
+        else document.body.classList.add('stadium-bg');
+
+        // Apply Top or Bottom Position
+        const main = document.getElementById('mainContainer');
+        main.classList.add(PRISM_POS === 'top' ? 'prism-stage-top' : 'prism-stage-bottom');
+
+        renderOverlay();
+        initSyncSystem();
+        return;
+      }
+
+      // Normal Dashboard Mode -> Check Auth
+      const savedUser = localStorage.getItem(AUTH_KEY);
+      if (savedUser) {
+        showDashboard(JSON.parse(savedUser));
+      } else {
+        document.getElementById('loginScreen').classList.remove('hidden');
+        document.getElementById('appDashboard').classList.add('hidden');
+      }
+    }
+
+    function openGoogleAuthModal() {
+      const m = document.getElementById('googleAuthModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeGoogleAuthModal() {
+      const m = document.getElementById('googleAuthModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+    function loginWithGoogle(name, email) {
+      const user = { name, email };
+      localStorage.setItem(AUTH_KEY, JSON.stringify(user));
+      closeGoogleAuthModal();
+      showDashboard(user);
+      showToast(`স্বাগতম, ${name}!`);
+    }
+    function handleCustomGoogleLogin(e) {
+      e.preventDefault();
+      const name = document.getElementById('customNameInput').value.trim();
+      const email = document.getElementById('customEmailInput').value.trim();
+      if (name && email) loginWithGoogle(name, email);
+    }
+    function showDashboard(user) {
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('appDashboard').classList.remove('hidden');
+      document.getElementById('userNameDisplay').textContent = user.name;
+      document.getElementById('userEmailDisplay').textContent = user.email;
+      document.getElementById('userAvatar').textContent = user.name.charAt(0).toUpperCase();
+      renderOverlay();
+      syncControlInputs();
+      updateOverlaySizeReadout();
+      initSyncSystem();
+    }
+    function logout() {
+      localStorage.removeItem(AUTH_KEY);
+      location.reload();
+    }
+
+    // ---------- 4. HISTORY & RESET ----------
+    function pushHistory() {
+      historyStack.push(JSON.parse(JSON.stringify(matchState)));
+      if (historyStack.length > 25) historyStack.shift();
+    }
+
+    function undoLastAction() {
+      if (historyStack.length === 0) {
+        showToast('পিছনে ফেরার মতো কোনো স্টেপ নেই');
+        return;
+      }
+      matchState = historyStack.pop();
+      saveAndSyncState();
+      renderOverlay();
+      syncControlInputs();
+      showToast('সর্বশেষ পরিবর্তন বাতিল (Undo) করা হয়েছে');
+    }
+
+    function resetMatchConfirm() {
+      if (confirm('আপনি কি সম্পূর্ণ স্কোরবোর্ড রিসেট করতে চান?')) {
+        pushHistory();
+        matchState = {
+          matchTitle: matchState.matchTitle,
+          battingTeam: matchState.battingTeam,
+          bowlingTeam: matchState.bowlingTeam,
+          target: null,
+          runs: 0,
+          wickets: 0,
+          legalBalls: 0,
+          striker: { name: 'Opener 1', runs: 0, balls: 0 },
+          nonStriker: { name: 'Opener 2', runs: 0, balls: 0 },
+          currentBowlerName: 'Opening Bowler',
+          bowlers: { 'Opening Bowler': { name: 'Opening Bowler', balls: 0, runs: 0, wickets: 0 } },
+          battingSquad: matchState.battingSquad || [],
+          bowlingSquad: matchState.bowlingSquad || [],
+          outBatters: [],
+          currentOverBalls: [],
+          thisOverRuns: 0,
+          overJustEnded: false
+        };
+        saveAndSyncState();
+        renderOverlay();
+        syncControlInputs();
+        showToast('ম্যাচ স্কোরবোর্ড রিসেট হয়েছে');
+      }
+    }
+
+    // ---------- 5. SCORING LOGIC ----------
+    function startNewOverIfNeeded() {
+      if (matchState.overJustEnded) {
+        matchState.thisOverRuns = 0;
+        matchState.currentOverBalls = [];
+        matchState.overJustEnded = false;
+      }
+    }
+
+    function addRuns(run) {
+      if (matchState.wickets >= 10) {
+        showToast('ইনিংস অল-আউট হয়ে গেছে! ম্যাচ রিসেট করুন।');
+        return;
+      }
+
+      pushHistory();
+      startNewOverIfNeeded();
+
+      const bowler = getCurrentBowler();
+      const safeRun = toSafeInt(run, 0);
+
+      matchState.runs += safeRun;
+      matchState.legalBalls += 1;
+      matchState.striker.runs += safeRun;
+      matchState.striker.balls += 1;
+      bowler.balls += 1;
+      bowler.runs += safeRun;
+      matchState.thisOverRuns = toSafeInt(matchState.thisOverRuns, 0) + safeRun;
+      matchState.currentOverBalls.push(String(safeRun));
+
+      let anim = null;
+      if (safeRun === 4) { anim = 'FOUR'; triggerSpecialAnimation('FOUR'); }
+      if (safeRun === 6) { anim = 'SIX'; triggerSpecialAnimation('SIX'); }
+
+      if (safeRun % 2 !== 0) performStrikeSwap();
+
+      const overEnded = checkEndOfOver();
+      saveAndSyncState(anim);
+      renderOverlay();
+
+      if (overEnded) {
+        setTimeout(() => openEndOfOverModal(true), anim ? 2100 : 350);
+      }
+    }
+
+    function addExtraRun(type, totalRuns) {
+      if (matchState.wickets >= 10) return;
+
+      pushHistory();
+      startNewOverIfNeeded();
+
+      const bowler = getCurrentBowler();
+      const safeTotal = toSafeInt(totalRuns, 1);
+
+      matchState.runs += safeTotal;
+      bowler.runs += safeTotal;
+      matchState.thisOverRuns = toSafeInt(matchState.thisOverRuns, 0) + safeTotal;
+
+      const extraRan = safeTotal - 1;
+      let anim = null;
+
+      if (type === 'WD') {
+        const label = safeTotal === 1 ? 'WD' : `${safeTotal}W`;
+        matchState.currentOverBalls.push(label);
+        if (extraRan === 4) { anim = 'FOUR'; triggerSpecialAnimation('FOUR'); }
+      } else if (type === 'NB') {
+        const label = safeTotal === 1 ? 'NB' : `${safeTotal}N`;
+        matchState.currentOverBalls.push(label);
+
+        const addBatRuns = document.getElementById('nbAddBatterRuns')?.checked;
+        if (addBatRuns) {
+          matchState.striker.runs += extraRan;
+          matchState.striker.balls += 1;
+          if (extraRan === 4) { anim = 'FOUR'; triggerSpecialAnimation('FOUR'); }
+          if (extraRan === 6) { anim = 'SIX'; triggerSpecialAnimation('SIX'); }
+        }
+      }
+
+      if (extraRan % 2 !== 0) performStrikeSwap();
+
+      saveAndSyncState(anim);
+      renderOverlay();
+      showToast(`${type === 'WD' ? 'Wide' : 'No Ball'}: +${safeTotal} রান`);
+    }
+
+    function checkEndOfOver() {
+      if (matchState.legalBalls > 0 && matchState.legalBalls % 6 === 0) {
+        matchState.overJustEnded = true;
+        performStrikeSwap();
+        return true;
+      }
+      return false;
+    }
+
+    function performStrikeSwap() {
+      const temp = matchState.striker;
+      matchState.striker = matchState.nonStriker;
+      matchState.nonStriker = temp;
+      syncControlInputs();
+    }
+
+    function swapStrike() {
+      pushHistory();
+      performStrikeSwap();
+      saveAndSyncState();
+      renderOverlay();
+    }
+
+    // ---------- 6. WICKET MODAL ----------
+    function openWicketModal() {
+      if (matchState.wickets >= 10) {
+        showToast('ইতিমধ্যেই ১০টি উইকেট পড়ে গেছে!');
+        return;
+      }
+
+      document.getElementById('wicketStrikerLabel').textContent = `${matchState.striker.name} *`;
+      document.getElementById('wicketNonStrikerLabel').textContent = matchState.nonStriker.name;
+      document.querySelector('input[name="outBatterRole"][value="striker"]').checked = true;
+      document.getElementById('newBatterInput').value = '';
+
+      const chipsWrap = document.getElementById('wicketSquadChips');
+      const activeNames = [matchState.striker.name, matchState.nonStriker.name, ...matchState.outBatters];
+      const available = matchState.battingSquad.filter(p => !activeNames.includes(p));
+
+      if (available.length === 0) {
+        chipsWrap.innerHTML = `<span class="text-[11px] text-slate-500">স্কোয়াডে আর প্লেয়ার নেই — নিচে নাম লিখুন</span>`;
+      } else {
+        chipsWrap.innerHTML = available.map(name =>
+          `<button type="button" onclick="selectBatterChip('${name.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-full bg-white/10 hover:bg-neongreen hover:text-black text-xs font-semibold transition cursor-pointer">${name}</button>`
+        ).join('');
+      }
+
+      const modal = document.getElementById('wicketModal');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+
+    function selectBatterChip(name) { document.getElementById('newBatterInput').value = name; }
+    function closeWicketModal() {
+      const modal = document.getElementById('wicketModal');
+      modal.classList.add('hidden'); modal.classList.remove('flex');
+    }
+
+    function confirmWicket(e) {
+      e.preventDefault();
+      const newBatter = document.getElementById('newBatterInput').value.trim();
+      if (!newBatter) return;
+
+      const outRole = document.querySelector('input[name="outBatterRole"]:checked').value;
+
+      pushHistory();
+      startNewOverIfNeeded();
+
+      const bowler = getCurrentBowler();
+      matchState.wickets += 1;
+      matchState.legalBalls += 1;
+      bowler.balls += 1;
+      bowler.wickets += 1;
+      matchState.currentOverBalls.push('W');
+
+      if (outRole === 'striker') {
+        matchState.outBatters.push(matchState.striker.name);
+        matchState.striker = { name: newBatter, runs: 0, balls: 0 };
+      } else {
+        matchState.outBatters.push(matchState.nonStriker.name);
+        matchState.nonStriker = { name: newBatter, runs: 0, balls: 0 };
+      }
+
+      if (!matchState.battingSquad.includes(newBatter)) {
+        matchState.battingSquad.push(newBatter);
+      }
+
+      closeWicketModal();
+      triggerSpecialAnimation('WICKET');
+
+      const overEnded = checkEndOfOver();
+      saveAndSyncState('WICKET');
+      renderOverlay();
+      syncControlInputs();
+
+      if (overEnded && matchState.wickets < 10) {
+        setTimeout(() => openEndOfOverModal(true), 2450);
+      }
+    }
+
+    // ---------- 7. BOWLER UPDATE (CLEAN RESET OF PREVIOUS OVER BALLS/RUNS) ----------
+    function setBowlerByName(name, resetOverDisplay = true) {
+      pushHistory();
+      matchState.currentBowlerName = name;
+      if (!matchState.bowlers[name]) {
+        matchState.bowlers[name] = { name, balls: 0, runs: 0, wickets: 0 };
+      }
+      if (!matchState.bowlingSquad.includes(name)) {
+        matchState.bowlingSquad.push(name);
+      }
+      if (resetOverDisplay || matchState.overJustEnded) {
+        matchState.thisOverRuns = 0;
+        matchState.currentOverBalls = [];
+        matchState.overJustEnded = false;
+      }
+      saveAndSyncState();
+      renderOverlay();
+      syncControlInputs();
+    }
+
+    function quickUpdateBowler() {
+      const val = document.getElementById('ctrlBowlerInput').value.trim();
+      if (!val) {
+        showToast('দয়া করে বোলারের নাম লিখুন');
+        return;
+      }
+      const isFreshOver = document.getElementById('freshOverOnBowlerChange')?.checked ?? true;
+      setBowlerByName(val, isFreshOver);
+      showToast(`নতুন বোলার সেট হয়েছে: ${val}`);
+    }
+
+    function openEndOfOverModal(isAutoEndOfOver = true) {
+      const completedOvers = Math.floor(matchState.legalBalls / 6);
+      const badge = document.getElementById('endOverBadge');
+      const title = document.getElementById('endOverTitle');
+      const summary = document.getElementById('endOverSummaryText');
+
+      if (isAutoEndOfOver) {
+        badge.textContent = `OVER ${completedOvers} COMPLETED`;
+        title.textContent = 'ওভার শেষ! নতুন বোলার যোগ করুন';
+        summary.textContent = `সদ্য শেষ হওয়া ওভারে ${matchState.currentBowlerName} মোট রান দিয়েছেন: ${matchState.thisOverRuns}। পরবর্তী ওভারের জন্য বোলার বেছে নিন অথবা নাম লিখুন।`;
+      } else {
+        badge.textContent = 'CHANGE BOWLER';
+        title.textContent = 'বোলার পরিবর্তন করুন';
+        summary.textContent = `বর্তমান বোলার: ${matchState.currentBowlerName}। নিচ থেকে স্কোয়াডের বোলার বেছে নিন বা নতুন নাম লিখুন।`;
+      }
+
+      document.getElementById('newBowlerInput').value = '';
+
+      const allBowlerNames = Array.from(new Set([
+        ...Object.keys(matchState.bowlers),
+        ...matchState.bowlingSquad
+      ]));
+
+      const chipsWrap = document.getElementById('bowlerHistoryChips');
+      chipsWrap.innerHTML = allBowlerNames.map(name => {
+        const isCurrent = name === matchState.currentBowlerName;
+        const stats = matchState.bowlers[name];
+        const fig = stats ? ` (${formatOvers(stats.balls)}-${stats.runs}-${stats.wickets})` : '';
+        return `
+          <button type="button" onclick="selectBowlerChip('${name.replace(/'/g, "\\'")}')"
+            class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer ${
+              isCurrent
+                ? 'bg-white/5 border-white/15 text-slate-400'
+                : 'bg-neoncyan/10 hover:bg-neoncyan hover:text-black border-neoncyan/40 text-neoncyan'
+            }">
+            ${name}${fig}
+          </button>`;
+      }).join('');
+
+      const modal = document.getElementById('endOverModal');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+
+    function selectBowlerChip(name) { document.getElementById('newBowlerInput').value = name; }
+    function closeEndOfOverModal() {
+      const modal = document.getElementById('endOverModal');
+      modal.classList.add('hidden'); modal.classList.remove('flex');
+    }
+
+    function confirmNewBowler(e) {
+      e.preventDefault();
+      const name = document.getElementById('newBowlerInput').value.trim();
+      if (!name) return;
+
+      const isFreshOver = document.getElementById('freshOverOnBowlerChange')?.checked ?? true;
+      setBowlerByName(name, isFreshOver);
+      closeEndOfOverModal();
+      showToast(`নতুন বোলার: ${name} — নতুন ওভার শুরু!`);
+    }
+
+    // ---------- 8. SQUAD & MATCH SETTINGS ----------
+    function openSquadModal() {
+      renderSquadLists();
+      const m = document.getElementById('squadModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeSquadModal() {
+      const m = document.getElementById('squadModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+
+    function addPlayerToSquad(type) {
+      const inputId = type === 'batting' ? 'addBatSquadInput' : 'addBowlSquadInput';
+      const val = document.getElementById(inputId).value.trim();
+      if (!val) return;
+
+      if (type === 'batting' && !matchState.battingSquad.includes(val)) {
+        matchState.battingSquad.push(val);
+      } else if (type === 'bowling' && !matchState.bowlingSquad.includes(val)) {
+        matchState.bowlingSquad.push(val);
+      }
+      document.getElementById(inputId).value = '';
+      saveAndSyncState();
+      renderSquadLists();
+      showToast(`${val} স্কোয়াডে যোগ হয়েছে`);
+    }
+
+    function renderSquadLists() {
+      document.getElementById('batSquadList').innerHTML = matchState.battingSquad.map(p =>
+        `<span class="px-2 py-0.5 rounded bg-white/10 text-xs">${p}</span>`
+      ).join('');
+      document.getElementById('bowlSquadList').innerHTML = matchState.bowlingSquad.map(p =>
+        `<span class="px-2 py-0.5 rounded bg-white/10 text-xs">${p}</span>`
+      ).join('');
+    }
+
+    function syncControlInputs() {
+      document.getElementById('ctrlStrikerInput').value = matchState.striker.name;
+      document.getElementById('ctrlNonStrikerInput').value = matchState.nonStriker.name;
+      document.getElementById('ctrlBowlerInput').value = matchState.currentBowlerName;
+    }
+
+    function quickUpdatePlayer(role) {
+      pushHistory();
+      if (role === 'striker') {
+        const val = document.getElementById('ctrlStrikerInput').value.trim();
+        if (val) matchState.striker.name = val;
+      } else {
+        const val = document.getElementById('ctrlNonStrikerInput').value.trim();
+        if (val) matchState.nonStriker.name = val;
+      }
+      saveAndSyncState();
+      renderOverlay();
+      showToast('ব্যাটারের নাম আপডেট হয়েছে');
+    }
+
+    function openEditPlayersModal() {
+      document.getElementById('editMatchTitle').value = matchState.matchTitle;
+      document.getElementById('editBattingTeam').value = matchState.battingTeam;
+      document.getElementById('editBowlingTeam').value = matchState.bowlingTeam;
+      document.getElementById('editTarget').value = matchState.target || '';
+      const modal = document.getElementById('editMatchModal');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+
+    function closeEditPlayersModal() {
+      const modal = document.getElementById('editMatchModal');
+      modal.classList.add('hidden'); modal.classList.remove('flex');
+    }
+
+    function saveMatchSettings(e) {
+      e.preventDefault();
+      pushHistory();
+      matchState.matchTitle = document.getElementById('editMatchTitle').value.trim().toUpperCase();
+      matchState.battingTeam = document.getElementById('editBattingTeam').value.trim().toUpperCase();
+      matchState.bowlingTeam = document.getElementById('editBowlingTeam').value.trim().toUpperCase();
+      const targetVal = document.getElementById('editTarget').value.trim();
+      matchState.target = targetVal ? parseInt(targetVal, 10) : null;
+
+      closeEditPlayersModal();
+      saveAndSyncState();
+      renderOverlay();
+      showToast('ম্যাচ ও টিম সেটিংস আপডেট হয়েছে');
+    }
+
+    // ---------- 9. RENDER 13:1 OVERLAY ----------
+    function formatOvers(balls) {
+      return `${Math.floor(balls / 6)}.${balls % 6}`;
+    }
+    function calcSR(runs, balls) {
+      if (balls === 0) return '0.0';
+      return ((runs / balls) * 100).toFixed(1);
+    }
+
+    function renderOverlay() {
+      const bowler = getCurrentBowler();
+      const overRuns = toSafeInt(matchState.thisOverRuns, 0);
+
+      document.getElementById('ovMatchTitle').textContent = matchState.matchTitle;
+      document.getElementById('ovBattingTeam').textContent = matchState.battingTeam;
+      document.getElementById('ovBowlingTeam').textContent = matchState.bowlingTeam;
+
+      const targetBadge = document.getElementById('ovTargetBadge');
+      if (matchState.target) {
+        targetBadge.classList.remove('hidden');
+        document.getElementById('ovTargetVal').textContent = matchState.target;
+      } else {
+        targetBadge.classList.add('hidden');
+      }
+
+      document.getElementById('ovScore').textContent = `${matchState.runs}/${matchState.wickets}`;
+      document.getElementById('ovOvers').textContent = formatOvers(matchState.legalBalls);
+
+      const crr = matchState.legalBalls > 0
+        ? (matchState.runs / (matchState.legalBalls / 6)).toFixed(2)
+        : '0.00';
+      document.getElementById('ovCRR').textContent = crr;
+
+      document.getElementById('ovStrikerName').textContent = matchState.striker.name;
+      document.getElementById('ovStrikerRuns').textContent = matchState.striker.runs;
+      document.getElementById('ovStrikerBalls').textContent = `(${matchState.striker.balls})`;
+      document.getElementById('ovStrikerSR').textContent = calcSR(matchState.striker.runs, matchState.striker.balls);
+
+      document.getElementById('ovNonStrikerName').textContent = matchState.nonStriker.name;
+      document.getElementById('ovNonStrikerRuns').textContent = matchState.nonStriker.runs;
+      document.getElementById('ovNonStrikerBalls').textContent = `(${matchState.nonStriker.balls})`;
+      document.getElementById('ovNonStrikerSR').textContent = calcSR(matchState.nonStriker.runs, matchState.nonStriker.balls);
+
+      // Current Bowler Figures
+      document.getElementById('ovBowlerName').textContent = bowler.name;
+      document.getElementById('ovBowlerFig').textContent =
+        `${formatOvers(bowler.balls)}-${bowler.runs}-${bowler.wickets}`;
+      const eco = bowler.balls > 0
+        ? (bowler.runs / (bowler.balls / 6)).toFixed(1)
+        : '0.0';
+      document.getElementById('ovBowlerEco').textContent = `(${eco})`;
+
+      document.getElementById('ovThisOverRuns').textContent = `THIS OVER: ${overRuns}`;
+
+      const ctrlStatus = document.getElementById('ctrlOverStatus');
+      if (ctrlStatus) {
+        const currentOverNum = matchState.overJustEnded
+          ? Math.floor(matchState.legalBalls / 6)
+          : Math.floor(matchState.legalBalls / 6) + 1;
+        ctrlStatus.textContent = `ওভার: ${formatOvers(matchState.legalBalls)} (${currentOverNum}তম ওভার) | এই ওভারের রান: ${overRuns}`;
+      }
+
+      const container = document.getElementById('recentBallsContainer');
+      const balls = matchState.currentOverBalls || [];
+      if (balls.length === 0) {
+        container.innerHTML = `<span style="font-size:1.15cqw; color:#94a3b8; font-style:italic;">New Over...</span>`;
+      } else {
+        container.innerHTML = balls.map(b => {
+          let bg = '#1e293b', color = '#e2e8f0', border = 'rgba(255,255,255,0.2)', shadow = 'none';
+          if (b === '4') { bg = '#00d9ff'; color = '#000'; border = '#00d9ff'; shadow = '0 0 0.7cqw rgba(0,217,255,0.7)'; }
+          else if (b === '6') { bg = '#00ff87'; color = '#000'; border = '#00ff87'; shadow = '0 0 0.8cqw rgba(0,255,135,0.8)'; }
+          else if (b === 'W') { bg = '#ff2a55'; color = '#fff'; border = '#ff2a55'; shadow = '0 0 0.8cqw rgba(255,42,85,0.8)'; }
+          else if (b.includes('W') || b.includes('N')) { bg = 'rgba(245,158,11,0.25)'; color = '#fcd34d'; border = '#f59e0b'; }
+
+          return `<span class="hud-ball-badge" style="background:${bg}; color:${color}; border-color:${border}; box-shadow:${shadow};">${b}</span>`;
+        }).join('');
+        container.scrollLeft = container.scrollWidth;
+      }
+    }
+
+    // ---------- 10. SPECIAL 13:1 ANIMATIONS ----------
+    let animTimeout = null;
+    function triggerSpecialAnimation(type) {
+      const overlay = document.getElementById('animationOverlay');
+      const sub = document.getElementById('animSubTitle');
+      const main = document.getElementById('animMainText');
+      const badge = document.getElementById('animBadgeRight');
+
+      clearTimeout(animTimeout);
+      overlay.className = '';
+      overlay.style.display = 'flex';
+      void overlay.offsetWidth;
+
+      if (type === 'FOUR') {
+        overlay.style.background = 'linear-gradient(90deg, rgba(2,132,199,0.92), rgba(0,217,255,0.9), rgba(2,132,199,0.92))';
+        sub.textContent = 'CRACKING BOUNDARY';
+        sub.style.color = '#e0f2fe';
+        main.textContent = 'FOUR!';
+        main.style.color = '#ffffff';
+        badge.textContent = '+4 RUNS';
+        badge.style.background = '#000';
+        badge.style.color = '#00d9ff';
+      } else if (type === 'SIX') {
+        overlay.style.background = 'linear-gradient(90deg, rgba(6,78,59,0.95), rgba(0,255,135,0.88), rgba(6,78,59,0.95))';
+        sub.textContent = 'MAXIMUM • HUGE HIT';
+        sub.style.color = '#fef08a';
+        main.textContent = 'SIX!';
+        main.style.color = '#052e16';
+        badge.textContent = '+6 RUNS';
+        badge.style.background = '#052e16';
+        badge.style.color = '#00ff87';
+      } else if (type === 'WICKET') {
+        overlay.classList.add('anim-flash-red');
+        sub.textContent = 'WICKET FALLS';
+        sub.style.color = '#fecdd3';
+        main.textContent = 'OUT!';
+        main.style.color = '#ffffff';
+        badge.textContent = 'GONE!';
+        badge.style.background = '#ffffff';
+        badge.style.color = '#e11d48';
+      }
+
+      overlay.classList.add('anim-banner-active');
+      animTimeout = setTimeout(() => {
+        overlay.style.display = 'none';
+        overlay.className = '';
+      }, 2350);
+    }
+
+    // ---------- 11. PRISM MODAL, FULLSCREEN & BG CYCLING ----------
+    function openPrismModal() {
+      document.getElementById('roomIdLabel').textContent = myRoomId;
+      updatePrismUrl();
+      const m = document.getElementById('prismModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closePrismModal() {
+      const m = document.getElementById('prismModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+    function updatePrismUrl() {
+      const bg = document.getElementById('prismBgSelect').value;
+      const pos = document.getElementById('prismPosSelect').value;
+      const base = window.location.href.split('?')[0];
+      const url = `${base}?prism=1&bg=${bg}&pos=${pos}&room=${myRoomId}`;
+      document.getElementById('prismUrlOutput').value = url;
+    }
+    function copyPrismUrl() {
+      const input = document.getElementById('prismUrlOutput');
+      input.select();
+      navigator.clipboard?.writeText(input.value).then(() => {
+        showToast('PRISM Live URL কপি হয়েছে!');
+      }).catch(() => {
+        document.execCommand('copy');
+        showToast('PRISM Live URL কপি হয়েছে!');
+      });
+    }
+    function previewPrismWindow() {
+      const url = document.getElementById('prismUrlOutput').value;
+      window.open(url, '_blank');
+    }
+
+    let bgIndex = 0; // 0: dark, 1: green, 2: transparent
+    function cycleBroadcastBg() {
+      bgIndex = (bgIndex + 1) % 3;
+      const btn = document.getElementById('bgCycleBtn');
+      document.body.classList.remove('stadium-bg', 'chroma-mode', 'transparent-mode');
+      if (bgIndex === 0) {
+        document.body.classList.add('stadium-bg');
+        btn.textContent = '🎨 BG: Dark';
+      } else if (bgIndex === 1) {
+        document.body.classList.add('chroma-mode');
+        btn.textContent = '🟩 BG: Chroma Green';
+      } else {
+        document.body.classList.add('transparent-mode');
+        btn.textContent = '🪟 BG: Transparent';
+      }
+    }
+
+    function toggleBroadcastMode(enable) {
+      const topNav = document.getElementById('topNavbar');
+      const ctrl = document.getElementById('controlPanel');
+      const meta = document.getElementById('overlayMetaRow');
+      const toolbar = document.getElementById('broadcastToolbar');
+      const main = document.getElementById('mainContainer');
+
+      if (enable) {
+        topNav.classList.add('hidden');
+        ctrl.classList.add('hidden');
+        meta.classList.add('hidden');
+        toolbar.classList.remove('hidden');
+        main.classList.add('prism-stage-bottom');
+        showToast('Broadcast Mode চালু! মোবাইল Rotate করুন।');
+      } else {
+        topNav.classList.remove('hidden');
+        ctrl.classList.remove('hidden');
+        meta.classList.remove('hidden');
+        toolbar.classList.add('hidden');
+        main.classList.remove('prism-stage-bottom', 'prism-stage-top');
+        document.body.classList.remove('chroma-mode', 'transparent-mode');
+        document.body.classList.add('stadium-bg');
+        bgIndex = 0;
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      }
+      setTimeout(updateOverlaySizeReadout, 100);
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().then(() => {
+          if (screen.orientation && screen.orientation.lock) {
+            screen.orientation.lock('landscape').catch(() => {});
+          }
+        }).catch(() => showToast('ফুলস্ক্রিন সাপোর্ট করছে না'));
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    function updateOverlaySizeReadout() {
+      const el = document.getElementById('overlayStage');
+      const readout = document.getElementById('liveSizeReadout');
+      if (el && readout) {
+        const rect = el.getBoundingClientRect();
+        readout.textContent = `13:1 • ${Math.round(rect.width)}×${Math.round(rect.height)} px`;
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.add('hidden'), 2800);
+    }
+
+    window.addEventListener('resize', updateOverlaySizeReadout);
+    window.addEventListener('DOMContentLoaded', checkBootMode);
+  </script>
+</body>
+</html>
